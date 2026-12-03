@@ -1,0 +1,6 @@
+{
+  "name": "Naru Analytics — CRISP-DM",
+  "description": "Plataforma académica y gerencial de analítica de datos bajo metodología CRISP-DM para evaluar la rentabilidad de productos digitales y estrategias publicitarias.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
