@@ -339,29 +339,81 @@ export const Phase6Deployment: React.FC<Phase6Props> = ({
         </div>
       </section>
 
-      {/* Recomendaciones por Producto y Plan de Acción */}
+      {/* Regla de Decisión Operativa (6.1) + Monitoreo y Mantenimiento (6.2) */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
-          <h3 className="text-sm font-semibold text-slate-900">Recomendaciones por producto</h3>
-          <div className="space-y-3 text-xs text-slate-600">
-            <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-              <strong className="text-slate-900 block">Mujer Metabólica + Order Bumps (Lanzamiento)</strong>
-              Mantener y escalar de manera controlada los ciclos de lanzamiento, replicando la oferta de tres order bumps ($4.44 c/u) que añaden $244.20 USD incrementales con costo publicitario marginal cercano a cero.
-            </div>
-            <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-              <strong className="text-slate-900 block">50 Recetas en AirFryer (Evergreen)</strong>
-              Pausar o reestructurar META-AIR-2 (0.69x) y añadir un order bump de cocina saludable para elevar el ticket recibido de $5.81 hacia $9–$11 USD antes de incrementar presupuesto.
-            </div>
-          </div>
+          <h3 className="text-sm font-semibold text-slate-900">
+            6.1 Plan de despliegue y regla de decisión operativa
+          </h3>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            El resultado se entrega como un cuadro mensual con los indicadores por combinación (Tabla 11) y por campaña (Tabla 16), regido por tres reglas simples:
+          </p>
+          <ul className="space-y-2 text-xs text-slate-600 list-disc pl-4 leading-relaxed">
+            <li>
+              <strong>Impulsar en el siguiente ciclo:</strong> asignar prioridad presupuestal a la combinación con mayor retorno de la pauta (hoy, <strong>Mujer Metabólica × Lanzamiento</strong>, 9.34x).
+            </li>
+            <li>
+              <strong>Revisar o pausar retorno &lt; 1.00:</strong> intervenir toda campaña con retorno por debajo de 1 (hoy, campaña <strong>Warm 09-11-2026 / META-AIR-2</strong> con 0.69x).
+            </li>
+            <li>
+              <strong>Mantener producto de entrada:</strong> conservar <strong>Recetas AirFryer</strong> como <em>tripwire</em> mientras su retorno global permanezca ≥ 1.00 (hoy 1.33x), elevando su ticket mediante order bumps.{' '}
+              <span className="font-mono text-[11px] font-semibold text-amber-800">[POR VALIDAR]</span>
+            </li>
+          </ul>
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
-          <h3 className="text-sm font-semibold text-slate-900">Plan de acción comercial y analítico</h3>
-          <ol className="space-y-2 text-xs text-slate-600 list-decimal pl-4">
-            <li><strong>Estandarización UTM inmediata:</strong> Configurar parámetros <code className="font-mono">src / sck</code> en todos los enlaces de Meta Ads hacia Hotmart para eliminar el 100% de ventas sin atribución.</li>
-            <li><strong>Integración de métricas de anuncio:</strong> Exportar CPC, CTR, CPM y Frecuencia por campaña junto con la inversión diaria para habilitar modelos explicativos robustos en el próximo ciclo.</li>
-            <li><strong>Prueba controlada cruzada:</strong> Evaluar Mujer Metabólica en un piloto evergreen o AirFryer con upsell para aislar el efecto del producto frente al efecto de la estrategia.</li>
+          <h3 className="text-sm font-semibold text-slate-900">
+            6.2 Monitoreo, etiquetado UTM y umbral de re-entrenamiento
+          </h3>
+          <ol className="space-y-2 text-xs text-slate-600 list-decimal pl-4 leading-relaxed">
+            <li>
+              <strong>Actualización mensual controlada:</strong> recargar cada nueva exportación de Hotmart y Meta manteniendo el mismo filtro de estatus «Completo».
+            </li>
+            <li>
+              <strong>Parametrización UTM obligatoria:</strong> etiquetar cada campaña (<code className="font-mono">src / sck</code>) para que Hotmart registre el origen de cada venta; hoy esas columnas están vacías.{' '}
+              <span className="font-mono text-[11px] font-semibold text-amber-800">[DATO NO DISPONIBLE]</span>
+            </li>
+            <li>
+              <strong>Regla práctica para re-correr modelos (lm / rpart):</strong> volver a entrenar regresión y árbol cuando existan <strong>&gt; 2 combinaciones</strong> y <strong>al menos 10 campañas por variable explicativa</strong>; entonces se reportarán R² ajustado y error en datos de prueba.{' '}
+              <span className="font-mono text-[11px] font-semibold text-amber-800">[SUPUESTO]</span>
+            </li>
           </ol>
+        </div>
+      </section>
+
+      {/* Sección 7: Manejo Responsable de los Datos, Marco Legal y Referencias */}
+      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+        <div className="border-b border-slate-200 pb-3">
+          <h3 className="text-sm font-semibold text-slate-900">
+            7. Manejo responsable de los datos, marco legal y juicio humano
+          </h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Gobierno de datos, cumplimiento normativo y transparencia académica del proyecto.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs text-slate-600 leading-relaxed">
+          <div className="space-y-1.5">
+            <div className="font-semibold text-slate-900">7.1 Datos personales y minimización</div>
+            <p>
+              Las bases fuente contienen datos personales de compradores (nombre, correo, teléfono, documento, dirección). El sistema aplica minimización estricta: esas columnas no se leen ni procesan y todo cálculo opera exclusivamente sobre agregados.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <div className="font-semibold text-slate-900">7.2 Marco legal (Colombia y Costa Rica)</div>
+            <p>
+              El tratamiento se enmarca en la <strong>Ley 1581 de 2012 (Colombia)</strong> bajo el principio de finalidad y en la <strong>Ley 8968 de 2011 (Costa Rica)</strong>, dado que la mayoría de compradores reside en Costa Rica (283 de 289 ventas del lanzamiento y 263 de 266 del evergreen según el documento).
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <div className="font-semibold text-slate-900">7.3–7.4 Transparencia y juicio humano</div>
+            <p>
+              Todo supuesto se marca con <code className="font-mono">[SUPUESTO]</code> y <code className="font-mono">[POR VALIDAR]</code>. El ranking describe un período puntual: la decisión final de presupuesto permanece en manos del infoproductor. <em>El modelo informa la decisión; no la reemplaza.</em>
+            </p>
+          </div>
+        </div>
+        <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-500 leading-relaxed">
+          <strong>Referencias del documento:</strong> Chapman, P. et al. (2000), <em>CRISP-DM 1.0: Step-by-step data mining guide</em>; Congreso de Colombia (2012), <em>Ley 1581 de 2012</em>; Asamblea Legislativa de Costa Rica (2011), <em>Ley 8968</em>; Martínez Gallego, H. A. (2026), <em>Material de clase de Introducción a la Analítica de Datos — Universidad del Rosario · EAFIT</em>.
         </div>
       </section>
 

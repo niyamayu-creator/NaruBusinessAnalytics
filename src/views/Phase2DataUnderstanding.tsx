@@ -197,6 +197,106 @@ export const Phase2DataUnderstanding: React.FC<Phase2Props> = ({
         </div>
       </section>
 
+      {/* Auditoría de Fuentes (Tabla 7) y Calidad de Datos (Tabla 10) del Documento CRISP-DM */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900">
+            2.1 Recopilación de las cinco fuentes originales (Tabla 7)
+          </h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                  <th className="p-2 text-left">Fuente</th>
+                  <th className="p-2 text-left">Producto</th>
+                  <th className="p-2 text-left">Contenido</th>
+                  <th className="p-2 text-right">Registros</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-600">
+                <tr>
+                  <td className="p-2 font-semibold text-slate-900">Ventas Hotmart</td>
+                  <td className="p-2">Mujer Metabólica (+OB)</td>
+                  <td className="p-2">Estatus, fecha, producto, moneda, facturación</td>
+                  <td className="p-2 text-right font-mono tabular-nums">289 «Completo»</td>
+                </tr>
+                <tr>
+                  <td className="p-2 font-semibold text-slate-900">Ventas Hotmart</td>
+                  <td className="p-2">Recetas AirFryer</td>
+                  <td className="p-2">Mismos campos transaccionales</td>
+                  <td className="p-2 text-right font-mono tabular-nums">257 «Completo»</td>
+                </tr>
+                <tr>
+                  <td className="p-2 font-semibold text-slate-900">Pauta Meta</td>
+                  <td className="p-2">Mujer Metabólica</td>
+                  <td className="p-2">Campañas de leads y ventas, inversión y resultados</td>
+                  <td className="p-2 text-right font-mono tabular-nums">4 campañas</td>
+                </tr>
+                <tr>
+                  <td className="p-2 font-semibold text-slate-900">Pauta Meta</td>
+                  <td className="p-2">Recetas AirFryer</td>
+                  <td className="p-2">Histórico evergreen: compra, retención y captura</td>
+                  <td className="p-2 text-right font-mono tabular-nums">4 campañas</td>
+                </tr>
+                <tr>
+                  <td className="p-2 font-semibold text-slate-900">Costos operativos</td>
+                  <td className="p-2">Transversal</td>
+                  <td className="p-2">Estructura de costos fijos mensuales del equipo</td>
+                  <td className="p-2 text-right font-mono tabular-nums">{dataset.quality.costosCount} rubros</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            <strong>2.2 Uso de variables (Tablas 8 y 9):</strong> En ventas se emplean <em>Estatus</em> (solo «Completo»), <em>Fecha</em> (infiere estrategia y arma series), <em>Producto</em> (separa ancla de order bumps) y <em>Facturación/Moneda</em>. En pauta: <em>Campaña/Objetivo</em>, <em>Inversión (USD)</em>, <em>Resultados</em> y <em>Retención/Captura</em> (contexto en evergreen).
+          </p>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900">
+            2.3 Calidad de los datos y tratamiento (Tabla 10)
+          </h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                  <th className="p-2 text-left">Aspecto</th>
+                  <th className="p-2 text-left">Hallazgo</th>
+                  <th className="p-2 text-left">Tratamiento aplicado</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-600">
+                <tr>
+                  <td className="p-2 font-semibold text-slate-900 align-top">Separador / codificación</td>
+                  <td className="p-2 align-top">CSV usan «;» y utf-8-sig / Windows-1252.</td>
+                  <td className="p-2 align-top">Lectura y detección automática de codificación y separador.</td>
+                </tr>
+                <tr>
+                  <td className="p-2 font-semibold text-slate-900 align-top">Estatus mezclados</td>
+                  <td className="p-2 align-top">AirFryer trae «Completo» (257) y «Aprobado» (9).</td>
+                  <td className="p-2 align-top">Las 9 «Aprobado» son del 24–28 nov 2026 (en garantía); se excluyen por prudencia. <span className="font-mono text-[11px] font-semibold text-amber-800">[POR VALIDAR]</span></td>
+                </tr>
+                <tr>
+                  <td className="p-2 font-semibold text-slate-900 align-top">Monedas múltiples</td>
+                  <td className="p-2 align-top">Ventas en CRC, USD, MXN y GTQ.</td>
+                  <td className="p-2 align-top">Se usa Facturación bruta USD ya consolidada por Hotmart.</td>
+                </tr>
+                <tr>
+                  <td className="p-2 font-semibold text-slate-900 align-top">Atribución de compras</td>
+                  <td className="p-2 align-top">En lanzamiento Meta atribuye pocas compras (18).</td>
+                  <td className="p-2 align-top">La venta ocurre vía embudo de leads; el retorno se mide sobre ingreso «Completo».</td>
+                </tr>
+                <tr>
+                  <td className="p-2 font-semibold text-slate-900 align-top">Datos personales</td>
+                  <td className="p-2 align-top">Fuentes originales contienen datos de compradores.</td>
+                  <td className="p-2 align-top">Minimización: no se leen ni procesan; análisis 100% agregado.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       {/* Navegación interna de sub-vistas de Fase 2 */}
       <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg w-fit">
         {[
@@ -325,39 +425,75 @@ export const Phase2DataUnderstanding: React.FC<Phase2Props> = ({
       )}
 
       {activeTab === 'graficos' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <BarComparisonChart
-            title="Distribución de ventas Hotmart por producto (barplot)"
-            data={dataset.nivel1Productos.map((p) => ({
-              label: p.producto.includes('Airfryer') ? 'Recetas AirFryer' : p.producto,
-              value: p.ventasCompletas + p.ventasAprobadas,
-              color: p.estrategia === 'Lanzamiento' ? '#0f172a' : '#059669',
-              hint: `${p.estrategia}`,
-            }))}
-          />
-          <HistogramChart
-            bins={histBins}
-            title="Histograma de Facturación bruta USD — Hotmart (hist)"
-          />
-          <div className="lg:col-span-2">
-            <BoxplotChart
-              title="Boxplot de Facturación bruta USD por segmento de producto"
-              summaries={dataset.numericSummaries.filter((s) =>
-                s.variable.startsWith('Facturación bruta USD')
-              )}
-            />
+        <div className="space-y-6">
+          {/* 2.4 Exploración inicial: contraste temporal Lanzamiento vs Evergreen */}
+          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+            <h3 className="text-sm font-semibold text-slate-900">
+              2.4 Exploración inicial: concentración temporal para inferir estrategia (Figuras 1–3 del PDF)
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              La forma temporal de las ventas fundamenta la clasificación estratégica: <strong>Mujer Metabólica</strong> concentra sus 289 ventas «Completo» en <strong>1 sola semana</strong> (23–29 abril 2026, patrón Lanzamiento) alcanzando <strong>9.34 USD</strong> de retorno por cada dólar invertido, mientras <strong>Recetas AirFryer</strong> distribuye sus 257 ventas «Completo» en <strong>4 meses</strong> (ago–nov 2026, patrón Evergreen) con retorno de <strong>1.33 USD</strong> por dólar ($1,493.77 USD frente a $1,127.16 USD de pauta).
+            </p>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <BarComparisonChart
+                title="Ventas diarias en Lanzamiento (1 semana: 23–29 abr 2026)"
+                data={dataset.dailySeries
+                  .filter((d) => d.date.startsWith('2026-04'))
+                  .map((d) => ({
+                    label: d.date.slice(5),
+                    value: d.mujerMetabolicaVentas + d.orderBumpsVentas,
+                    color: '#059669',
+                    hint: `$${(d.mujerMetabolicaIngreso + d.orderBumpsIngreso).toFixed(0)}`,
+                  }))}
+              />
+              <BarComparisonChart
+                title="Ventas mensuales en Evergreen (4 meses: ago–nov 2026)"
+                data={dataset.monthlySeries
+                  .filter((m) => m.date >= '2026-08')
+                  .map((m) => ({
+                    label: m.date,
+                    value: m.airfryerVentas,
+                    color: '#d97706',
+                    hint: `$${m.airfryerIngreso.toFixed(0)}`,
+                  }))}
+              />
+            </div>
           </div>
-          <div className="lg:col-span-2">
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <BarComparisonChart
-              title="Distribución de inversión publicitaria por campaña Meta Ads (USD)"
-              unitPrefix="$"
-              data={dataset.nivel3Campanas.map((c) => ({
-                label: c.idUnico,
-                value: c.inversionUSD,
-                color: c.tipoCampana === 'Captación de Leads' ? '#d97706' : '#059669',
-                hint: c.tipoCampana,
+              title="Distribución de ventas Hotmart por producto (barplot)"
+              data={dataset.nivel1Productos.map((p) => ({
+                label: p.producto.includes('Airfryer') ? 'Recetas AirFryer' : p.producto,
+                value: p.ventasCompletas + p.ventasAprobadas,
+                color: p.estrategia === 'Lanzamiento' ? '#0f172a' : '#059669',
+                hint: `${p.estrategia}`,
               }))}
             />
+            <HistogramChart
+              bins={histBins}
+              title="Histograma de Facturación bruta USD — Hotmart (hist)"
+            />
+            <div className="lg:col-span-2">
+              <BoxplotChart
+                title="Boxplot de Facturación bruta USD por segmento de producto"
+                summaries={dataset.numericSummaries.filter((s) =>
+                  s.variable.startsWith('Facturación bruta USD')
+                )}
+              />
+            </div>
+            <div className="lg:col-span-2">
+              <BarComparisonChart
+                title="Distribución de inversión publicitaria por campaña Meta Ads (USD)"
+                unitPrefix="$"
+                data={dataset.nivel3Campanas.map((c) => ({
+                  label: c.idUnico,
+                  value: c.inversionUSD,
+                  color: c.tipoCampana === 'Captación de Leads' ? '#d97706' : '#059669',
+                  hint: c.tipoCampana,
+                }))}
+              />
+            </div>
           </div>
         </div>
       )}

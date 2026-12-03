@@ -68,98 +68,139 @@ export const Phase4Modeling: React.FC<Phase4Props> = ({ dataset, onNavigate }) =
     { key: 'exc', label: 'Excedente USD', align: 'right', sortValue: (r) => r.excedenteDespuesPautaUSD, render: (r) => fmtUSD(r.excedenteDespuesPautaUSD) },
   ];
 
+  const purchaseCampaigns = useMemo(
+    () =>
+      dataset.nivel3Campanas
+        .filter((c) => c.tipoCampana === 'Compra')
+        .sort((a, b) => (b.retornoEstimado ?? 0) - (a.retornoEstimado ?? 0)),
+    [dataset]
+  );
+
+  const mmStrat = dataset.nivel2Estrategias.find(
+    (s) => s.estrategia === 'Lanzamiento' && s.escenarioEtiqueta !== 'Pendiente atribución UTM'
+  );
+  const airStrat = dataset.nivel2Estrategias.find((s) => s.estrategia === 'Evergreen');
+
+  const evaluatedTechniques = [
+    {
+      tecnica: 'Análisis descriptivo',
+      familia: 'Exploratoria',
+      aporte: 'Ordena y responde directamente cuál combinación producto × estrategia gana.',
+      decision: 'Adoptada',
+    },
+    {
+      tecnica: 'Regresión lineal / múltiple',
+      familia: 'Supervisada paramétrica',
+      aporte: 'Cuantifica cuánto pesa cada factor (estrategia, audiencia, inversión) sobre el retorno.',
+      decision: 'Adoptada',
+    },
+    {
+      tecnica: 'Árbol de decisión (regresión)',
+      familia: 'Supervisada por reglas',
+      aporte: 'Traduce el patrón dominante a una regla accionable «si… entonces…».',
+      decision: 'Adoptada',
+    },
+    {
+      tecnica: 'Clustering',
+      familia: 'No supervisada',
+      aporte: 'Agruparía campañas por perfil (audiencia, CPC, frecuencia), pero no mide ni ordena rentabilidad; con n = 8 los grupos son inestables.',
+      decision: 'Alternativa (descartada hoy)',
+    },
+    {
+      tecnica: 'Regresión logística',
+      familia: 'Clasificación',
+      aporte: 'Predice categoría binaria (rentable ≥ 1 / no rentable) y exige binarizar el retorno perdiendo información de magnitud.',
+      decision: 'Alternativa (descartada hoy)',
+    },
+  ];
+
   const comparisonCriteria = [
     {
       criterio: 'Objetivo del modelo',
-      m1: 'Medir y comparar el desempeño comercial observado por producto, estrategia y campaña.',
-      m2: 'Estimar el efecto lineal de variables de campaña sobre el retorno estimado.',
-      m3: 'Identificar reglas comerciales interpretables de partición asociadas a mayor retorno.',
+      m1: 'Medir y ordenar el retorno de la pauta observado por combinación y campaña.',
+      m2: 'Cuantificar cuánto pesa cada factor sobre el retorno estimado por campaña.',
+      m3: 'Traducir el patrón dominante a una regla visual «si… entonces…» (profundidad 1).',
     },
     {
       criterio: 'Tipo de aprendizaje',
-      m1: 'Análisis descriptivo / estadístico exploratorio (no supervisado).',
-      m2: 'Modelado estadístico paramétrico supervisado (OLS / lm).',
-      m3: 'Machine Learning supervisado no paramétrico (CART / rpart anova).',
+      m1: 'Exploratorio descriptivo (basado en 03KPI\'s - Descriptivados.R).',
+      m2: 'Supervisado paramétrico (OLS / lm).',
+      m3: 'Supervisado no paramétrico por reglas (CART / rpart method="anova").',
     },
     {
       criterio: 'Datos requeridos',
-      m1: 'Registros históricos limpios de ventas e inversión publicitaria agregable.',
-      m2: 'n ≥ 20–30 campañas independientes con predictores continuos no colineales (CPC, CTR, CPM).',
-      m3: 'n ≥ 30–50 campañas para particionar y validar mediante poda / cross-validation.',
+      m1: 'Registros históricos limpios de ventas «Completo» e inversión publicitaria.',
+      m2: 'Al menos 10 campañas por variable explicativa y > 2 combinaciones para confirmar coeficientes.',
+      m3: 'Múltiples combinaciones y ≥ 10 campañas por predictor para validar mediante poda / prueba.',
     },
     {
       criterio: 'Datos disponibles en Naru',
       m1: `${dataset.hotmartFiltered.length} ventas válidas Hotmart y ${dataset.metaAll.length} campañas Meta.`,
-      m2: `Solo n = ${dataset.quality.metaPurchaseCount} campañas de compra; sin CPC, CTR, CPM ni Frecuencia.`,
-      m3: `Solo n = ${dataset.quality.metaPurchaseCount} campañas de compra; profundidad restringida a 1 nivel.`,
+      m2: `Solo n = ${dataset.quality.metaPurchaseCount} campañas de compra; en BD Unificada.csv faltan CPC/CTR/CPM/Frecuencia.`,
+      m3: `Solo n = ${dataset.quality.metaPurchaseCount} campañas de compra; profundidad podada a 1 nivel.`,
     },
     {
       criterio: 'Capacidad explicativa',
-      m1: 'Alta a nivel agregado: explica exactamente dónde se genera ingreso, ticket y costo.',
-      m2: 'Limitada: Producto, Estrategia y Audiencia Caliente son colineales entre sí.',
-      m3: 'Alta en comunicación de reglas simples, pero confunde efecto producto con estrategia.',
+      m1: 'Alta: descompone el retorno en ticket promedio (4.2x mayor) y costo por venta ($2.62 vs $4.39).',
+      m2: 'Señala la dirección (estrategia R² = 0.89), pero confunde estrategia con producto y ticket.',
+      m3: 'Explica el 89% de la varianza muestral (SSE 13.45 → 1.48) en un único corte por estrategia.',
     },
     {
-      criterio: 'Capacidad predictiva demostrada',
-      m1: 'No predice fuera de muestra; describe con precisión el período histórico observado.',
-      m2: 'No demostrada: con n = 6, un R² alto refleja separación de 2 grupos, no generalización.',
-      m3: 'No demostrada: modelo estrictamente exploratorio sin conjunto de validación independiente.',
+      criterio: 'Métricas confirmatorias (datos de prueba)',
+      m1: 'No aplica partición predictiva; describe con precisión censal el ciclo observado.',
+      m2: '— (pendientes hasta contar con más campañas y ciclos para validación cruzada).',
+      m3: '— (ilustración de regla exploratoria; no modelo entrenado fuera de muestra).',
     },
     {
       criterio: 'Facilidad de interpretación',
       m1: 'Inmediata para gerencia y academia.',
-      m2: 'Media-Alta (coeficientes y valores p), pero exige cautela contra circularidad.',
-      m3: 'Muy alta (reglas SI-ENTONCES visuales).',
+      m2: 'Media-Alta (coeficientes y R²), exigiendo cautela anti-circularidad.',
+      m3: 'Muy alta (regla única visual).',
     },
     {
       criterio: 'Riesgo de sobreajuste',
-      m1: 'Nulo (describe directamente los hechos observados sin ajustar parámetros predictivos).',
-      m2: 'Alto si se agregan múltiples predictores con n = 6 grados de libertad limitados.',
+      m1: 'Nulo (describe directamente los hechos observados).',
+      m2: 'Alto si se ejecuta múltiple completa con n = 6 (en el documento, CPC + frecuencia da R² ajustado = -0.55).',
       m3: 'Muy alto si se permitiera profundidad > 1 con 6 observaciones.',
     },
     {
       criterio: 'Aplicabilidad empresarial actual',
-      m1: 'Directa: permite reasignar presupuesto y diagnosticar campañas de bajo retorno hoy.',
-      m2: 'Complementaria/exploratoria; útil como marco para futuras mediciones de Meta Ads.',
-      m3: 'Exploratoria; resume en una regla visual la brecha entre ambos productos.',
-    },
-    {
-      criterio: 'Responde la pregunta de negocio',
-      m1: 'Sí, directamente con ingresos reales observados en Hotmart e inversión Meta.',
-      m2: 'Parcialmente, usando un retorno estimado y sujeto a colinealidad.',
-      m3: 'Parcialmente, mediante una única partición exploratoria sobre retorno estimado.',
+      m1: 'Directa: responde la pregunta de negocio y orienta el presupuesto del próximo ciclo.',
+      m2: 'Exploratoria: demuestra que las métricas de puja (CPC, frecuencia, CTR, CPM) no explican la brecha.',
+      m3: 'Exploratoria: sintetiza la brecha (4.04x vs 1.04x promedio por campaña) en una regla simple.',
     },
     {
       criterio: 'Limitaciones principales',
-      m1: 'No aísla causalmente producto vs. estrategia ni estima elasticidad marginal.',
-      m2: 'Muestra pequeña (n = 6), ausencia de métricas de anuncio y riesgo de lectura causal.',
-      m3: 'Muestra pequeña (n = 6), variable objetivo estimada y un solo corte posible.',
+      m1: 'Solo 2 combinaciones observadas; estrategia inferida y atribución sin UTM.',
+      m2: 'n = 6, colinealidad estrategia-producto-ticket y ausencia de CPC/CTR/CPM en CSV unificado.',
+      m3: 'n = 6, variable objetivo estimada y un solo corte posible.',
     },
     {
       criterio: 'Recomendación final',
-      m1: 'MODELO RECOMENDADO ACTUAL: base principal para la decisión comercial y sustentación.',
-      m2: 'Uso exploratorio hoy; candidato futuro con n ≥ 30 campañas y variables de puja.',
-      m3: 'Uso exploratorio hoy; candidato futuro para segmentación no lineal con mayor historial.',
+      m1: 'MODELO PRINCIPAL ADOPTADO: responde la pregunta de negocio en este ciclo.',
+      m2: 'ADOPTADO EXPLORATORIO: re-ejecutar con > 2 combinaciones y ≥ 10 campañas/predictor.',
+      m3: 'ADOPTADO EXPLORATORIO: útil como regla visual hasta acumular más ciclos.',
     },
   ];
 
   return (
     <PhaseFrame
       phaseNumber={4}
-      title="Modelado (Modeling) — Evaluación de los Tres Enfoques"
-      subtitle="Sección principal de análisis: ejecución y contraste riguroso entre Análisis Descriptivo (Modelo 1), Regresión Lineal lm() (Modelo 2) y Árbol de Decisión rpart() (Modelo 3)."
-      conceptualExplanation="En CRISP-DM el modelado no consiste en aplicar algoritmos complejos por defecto, sino en evaluar técnicas acordes con la naturaleza y el volumen real de los datos disponibles."
-      objective="Comparar exclusivamente los tres modelos definidos en el documento académico para responder la pregunta de rentabilidad sin caer en sobreajuste ni circularidad matemática."
+      title="Modelado (Modeling) — Tres Modelos sobre Dos Niveles de Análisis"
+      subtitle="Integración del enfoque descriptivo de clase y los modelos exploratorios del proyecto: Análisis Descriptivo (Modelo 1), Regresión Lineal lm() (Modelo 2) y Árbol de Decisión rpart() (Modelo 3)."
+      conceptualExplanation="La pregunta de negocio se aborda con tres modelos de familias distintas aplicados sobre dos niveles: el nivel de negocio (Tabla 11, 2 combinaciones) y el nivel modelable de campaña (Tabla 13, n = 6 campañas de compra). Ninguno reemplaza la decisión descriptiva: la explican desde ángulos complementarios."
+      objective="Identificar la combinación ganadora, demostrar por qué el costo por compra en campaña no explica la rentabilidad, evaluar las 5 técnicas (3 adoptadas y 2 alternativas) y dejar métricas confirmatorias en «—» hasta contar con más ciclos."
       activities={[
-        'Ejecución del Modelo 1: estadística descriptiva, ranking de retorno, ticket promedio, costo por venta, series temporales y correlación.',
-        'Ejecución del Modelo 2: regresión lineal simple lm() sobre el retorno estimado de las 6 campañas de compra, bloqueando variables circulares.',
-        'Ejecución del Modelo 3: árbol de regresión exploratorio rpart(method="anova") limitado a profundidad 1.',
-        'Evaluación comparativa de los tres modelos bajo 12 criterios técnicos y empresariales.',
+        '4.3 Hallazgo exploratorio: comparación del costo por compra entre campañas y descomposición Retorno = Ticket ÷ Costo por venta (Tabla 14).',
+        '4.4 & 4.8 Selección de técnicas (Tabla 15): 3 adoptadas (Descriptivo, Regresión, Árbol) y 2 alternativas evaluadas (Clustering, Regresión logística).',
+        '4.5 Modelo 1: Análisis descriptivo multinivel y retorno estimado por campaña de compra (Tabla 16).',
+        '4.6 Modelo 2: Regresión lineal exploratoria lm() sobre retorno estimado con n = 6 y contraste frente a Tabla 17 del informe enriquecido.',
+        '4.7 Modelo 3: Árbol de regresión rpart(method="anova", maxdepth=1) y regla accionable resultante.',
       ]}
       rCode={R_CODE_FASE4}
-      rCodeNote="Nota académica: El Modelo 1 proviene del script de clase (03KPI's - Descriptivados.R). Los modelos lm() y rpart() proceden del diseño del documento CRISP-DM."
-      businessInterpretation="Los tres enfoques coinciden en señalar una amplia superioridad observada en Mujer Metabólica × Lanzamiento frente a Recetas AirFryer × Evergreen, pero solo el Análisis Descriptivo se apoya en ingresos reales observados sin depender de estimaciones muestrales con n = 6."
-      phaseConclusion="El Modelo 1 (Análisis Descriptivo Multinivel) es el método más apropiado para la base actual. Un R² elevado en lm() o rpart() con 6 campañas refleja la separación entre los 2 grupos de producto y no capacidad predictiva generalizable."
+      rCodeNote="Nota académica: El Modelo 1 proviene del script de clase (03KPI's - Descriptivados.R). Los modelos lm() y rpart() proceden del diseño del documento CRISP-DM; las métricas confirmatorias quedan en «—» por tamaño muestral."
+      businessInterpretation="Los tres modelos coinciden en la misma señal: la ventaja del lanzamiento (9.34 vs. 1.33) no proviene de comprar clics o compras directas más baratas en Meta ($5.06–$7.56 vs. $4.69–$8.42), sino de multiplicar un ticket 4.2 veces mayor ($24.48 vs. $5.81) con un embudo de 2,952 leads baratos ($0.20–$0.25) que reduce el costo por venta global a $2.62 USD."
+      phaseConclusion="El Modelo 1 (Análisis Descriptivo Multinivel) responde la pregunta de negocio para este ciclo. La regresión y el árbol actúan como modelos exploratorios confirmando que la estrategia/producto domina la varianza muestral (89%) y las métricas de puja no la explican; la validación con datos de prueba queda en «—»."
       prevSection={{ id: 'fase3', label: 'Fase 3: Preparación de Datos' }}
       nextSection={{ id: 'fase5', label: 'Fase 5: Evaluación' }}
       iterativeReturnNote={{
@@ -169,6 +210,106 @@ export const Phase4Modeling: React.FC<Phase4Props> = ({ dataset, onNavigate }) =
       }}
       onNavigate={onNavigate}
     >
+      {/* 4.3 Hallazgo Exploratorio + 4.4 Selección de Técnicas (Tablas 14 y 15) */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">
+              4.3 Hallazgo exploratorio: el costo por compra no explica la rentabilidad
+            </h3>
+            <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+              En las 6 campañas de compra, el costo por compra se solapa entre Lanzamiento ($5.06–$7.56; prom. $6.31) y Evergreen ($4.69–$8.42; prom. $5.88). La brecha de retorno (9.34x vs. 1.33x) proviene de descomponer{' '}
+              <code className="font-mono text-slate-900">retorno = ticket promedio ÷ costo por venta</code>:
+            </p>
+          </div>
+
+          <BarComparisonChart
+            title="Costo por compra Meta por campaña (USD) — rango solapado"
+            unitPrefix="$"
+            data={purchaseCampaigns
+              .slice()
+              .sort((a, b) => (b.costoPorCompraMetaUSD ?? 0) - (a.costoPorCompraMetaUSD ?? 0))
+              .map((c) => ({
+                label: c.idUnico,
+                value: c.costoPorCompraMetaUSD ?? 0,
+                color: c.estrategia === 'Lanzamiento' ? '#059669' : '#d97706',
+                hint: `${c.estrategia}`,
+              }))}
+          />
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                  <th className="p-2 text-left">Tabla 14 · Producto</th>
+                  <th className="p-2 text-right">Ticket (USD)</th>
+                  <th className="p-2 text-right">Costo/venta (USD)</th>
+                  <th className="p-2 text-right">Retorno</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                <tr>
+                  <td className="p-2 font-semibold text-slate-900">Mujer Metabólica (Grupo Lanz.)</td>
+                  <td className="p-2 text-right font-mono tabular-nums">{fmtUSD(mmStrat?.ticketPromedioUSD ?? null)}</td>
+                  <td className="p-2 text-right font-mono tabular-nums">{fmtUSD(mmStrat?.costoPorVentaUSD ?? null)}</td>
+                  <td className="p-2 text-right font-mono tabular-nums font-bold text-emerald-700">
+                    {mmStrat?.retornoPauta ? `${mmStrat.retornoPauta.toFixed(2)}x` : 'N/D'}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="p-2 font-semibold text-slate-900">Recetas AirFryer (Evergreen)</td>
+                  <td className="p-2 text-right font-mono tabular-nums">{fmtUSD(airStrat?.ticketPromedioUSD ?? null)}</td>
+                  <td className="p-2 text-right font-mono tabular-nums">{fmtUSD(airStrat?.costoPorVentaUSD ?? null)}</td>
+                  <td className="p-2 text-right font-mono tabular-nums font-bold text-slate-900">
+                    {airStrat?.retornoPauta ? `${airStrat.retornoPauta.toFixed(2)}x` : 'N/D'}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            Dos fuerzas explican la ventaja: (1) ticket 4.2x mayor ($24.48 vs. $5.81) y (2) costo por venta global ($2.62) menor al costo por compra directo en campaña ($6.31) gracias al embudo de 2,952 leads ($0.20–$0.25/lead) que genera 289 ventas frente a 18 atribuidas directo por Meta.{' '}
+            <span className="font-mono font-semibold text-amber-800">[POR VALIDAR]</span>
+          </p>
+        </div>
+
+        <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900">
+            4.4 & 4.8 Técnicas evaluadas: tres adoptadas y dos alternativas (Tabla 15)
+          </h3>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Todas las técnicas adoptadas apuntan al mismo objetivo continuo (retorno de la pauta). Clustering y Regresión logística se documentan como alternativas no adoptadas en este ciclo:
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                  <th className="p-2 text-left">Técnica</th>
+                  <th className="p-2 text-left">Familia</th>
+                  <th className="p-2 text-left">Qué aporta / por qué se descarta</th>
+                  <th className="p-2 text-left">Decisión</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-600">
+                {evaluatedTechniques.map((t) => (
+                  <tr key={t.tecnica}>
+                    <td className="p-2 font-semibold text-slate-900 align-top">{t.tecnica}</td>
+                    <td className="p-2 align-top">{t.familia}</td>
+                    <td className="p-2 align-top leading-relaxed">{t.aporte}</td>
+                    <td className={`p-2 align-top font-semibold whitespace-nowrap ${t.decision === 'Adoptada' ? 'text-emerald-700' : 'text-slate-500'}`}>
+                      {t.decision}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-relaxed">
+            <strong>4.9 Lectura conjunta y métricas confirmatorias:</strong> con 6 campañas de compra, los modelos supervisados exploran y explican este ciclo, pero sus métricas confirmatorias (validación cruzada y error en prueba) quedan en <strong className="font-mono text-slate-900">«—»</strong> hasta acumular más campañas.
+          </div>
+        </div>
+      </section>
+
       {/* Selector Principal de Modelos */}
       <div className="flex flex-wrap items-center gap-1 p-1.5 bg-slate-200/80 rounded-xl w-fit">
         {[
@@ -200,16 +341,62 @@ export const Phase4Modeling: React.FC<Phase4Props> = ({ dataset, onNavigate }) =
           <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 flex items-start gap-3 text-xs text-emerald-950">
             <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
             <div>
-              <strong>Modelo 1 — Análisis Descriptivo (Enfoque del script de clase):</strong> Identifica cuál combinación de producto y estrategia presenta el mayor retorno publicitario observado directamente en los datos reales sin supuestos paramétricos.
+              <strong>Modelo 1 — Análisis Descriptivo (responde la pregunta de este ciclo):</strong> Ordena el ranking de retorno de la pauta sobre ingresos reales (Nivel 2) y confirma la brecha a nivel de campaña directa (Tabla 16).
             </div>
           </div>
 
           {/* Ranking de Retorno Publicitario */}
           <div className="space-y-2">
             <h3 className="text-sm font-semibold text-slate-900">
-              Ranking comparativo de retorno publicitario (Nivel 2)
+              Ranking comparativo de retorno publicitario (Nivel 2 — Tabla 11)
             </h3>
             <DataTable data={dataset.nivel2Estrategias} columns={rankingCols} pageSize={10} />
+          </div>
+
+          {/* Tabla 16: Retorno estimado por campaña (atribución directa de compras) */}
+          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900">
+                4.5 Retorno estimado por campaña de compra (Tabla 16 — atribución directa Meta)
+              </h3>
+              <span className="font-mono text-[11px] font-semibold text-amber-800">
+                [SUPUESTO: Compras Meta × Ticket del producto ÷ Inversión]
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                    <th className="p-2.5 text-left">ID / Campaña</th>
+                    <th className="p-2.5 text-left">Estrategia</th>
+                    <th className="p-2.5 text-right">Inversión (USD)</th>
+                    <th className="p-2.5 text-right">Compras Meta</th>
+                    <th className="p-2.5 text-right">Costo/compra</th>
+                    <th className="p-2.5 text-right">Retorno Estimado</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {purchaseCampaigns.map((c) => (
+                    <tr key={c.idUnico}>
+                      <td className="p-2.5">
+                        <span className="font-mono font-semibold text-slate-900">{c.idUnico}</span>{' '}
+                        <span className="text-slate-500">· {c.campana}</span>
+                      </td>
+                      <td className="p-2.5">{c.estrategia}</td>
+                      <td className="p-2.5 text-right font-mono tabular-nums">{fmtUSD(c.inversionUSD)}</td>
+                      <td className="p-2.5 text-right font-mono tabular-nums">{c.comprasMeta ?? '—'}</td>
+                      <td className="p-2.5 text-right font-mono tabular-nums">{fmtUSD(c.costoPorCompraMetaUSD)}</td>
+                      <td className={`p-2.5 text-right font-mono tabular-nums font-bold ${c.alertaBajoRetorno ? 'text-red-700' : 'text-emerald-700'}`}>
+                        {c.retornoEstimado !== null ? `${c.retornoEstimado.toFixed(2)}x` : 'N/D'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              Nota del documento: el retorno directo de campaña en lanzamiento (3.24x–4.84x) es menor que el retorno del producto (9.34x), porque aquí solo cuentan las 18 compras atribuidas directo por Meta y no el embudo de leads (que explica la mayoría de las 289 ventas). Asimismo, el «CPC de enlace» (0.148–0.182 USD en informes Meta originales) difiere del «CPC (todos)» (0.065–0.072 USD) y no es comparable directamente con este último.
+            </p>
           </div>
 
           {/* Gráficos de Barras: Ingreso vs Inversión y Ticket vs CPV */}
@@ -312,20 +499,69 @@ export const Phase4Modeling: React.FC<Phase4Props> = ({ dataset, onNavigate }) =
           <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-1.5 text-xs text-amber-950">
             <div className="font-semibold flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
-              <span>Advertencia metodológica sobre Retorno Estimado y tamaño muestral (n = {dataset.quality.metaPurchaseCount})</span>
+              <span>Modelo 2 exploratorio sobre Retorno Estimado (n = {dataset.quality.metaPurchaseCount}; validación fuera de muestra = «—»)</span>
             </div>
             <p className="leading-relaxed">
-              Dado que Hotmart carece de atribución UTM por campaña, la variable dependiente es un{' '}
-              <strong>Retorno Estimado</strong> = <code className="font-mono">(Compras Meta × Ticket promedio del producto) / Inversión</code>{' '}
-              (identificado expresamente como <strong>estimación</strong> y no ingreso real atribuido). Con solo 6 campañas de compra, los modelos se limitan a <strong>regresiones lineales simples</strong> (1 predictor) y se bloquean predictores circulares (ticket, costo por venta o componentes directos del retorno).
+              Con seis campañas de compra se ejecutan regresiones exploratorias simples (no una múltiple completa con todas las variables, que sobreajustaría con n = 6). Se bloquean predictores circulares (ticket y costo por venta). El efecto de la estrategia queda confundido con el producto y el ticket, por lo que señala dirección, no magnitudes definitivas.{' '}
+              <span className="font-mono font-semibold">[POR VALIDAR]</span>
             </p>
           </div>
 
-          {/* Selector de Variable Predictora Candidata */}
+          {/* Referencia Tabla 17 del PDF (Informe Meta Enriquecido vs Base Unificada CSV) */}
+          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900">
+                4.6 Contraste con Tabla 17 del documento CRISP-DM (regresiones exploratorias n = 6)
+              </h3>
+              <span className="font-mono text-[11px] font-semibold text-amber-800">
+                [DATO NO DISPONIBLE en BD Unificada.csv: CPC enlace / Frecuencia / CTR / CPM]
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                    <th className="p-2.5 text-left">Especificación (Doc. PDF)</th>
+                    <th className="p-2.5 text-right">Coef. (Doc.)</th>
+                    <th className="p-2.5 text-right">R² (Doc.)</th>
+                    <th className="p-2.5 text-left">Lectura en documento y disponibilidad en CSV</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-600">
+                  <tr>
+                    <td className="p-2.5 font-mono text-slate-900">retorno ~ estrategia</td>
+                    <td className="p-2.5 text-right font-mono tabular-nums">+3.00</td>
+                    <td className="p-2.5 text-right font-mono tabular-nums font-semibold text-emerald-700">0.89</td>
+                    <td className="p-2.5">Calculado en vivo abajo (R² ajustado = 0.86); el lanzamiento suma ~3 puntos de retorno.</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2.5 font-mono text-slate-900">retorno ~ CPC enlace</td>
+                    <td className="p-2.5 text-right font-mono tabular-nums">+14.39</td>
+                    <td className="p-2.5 text-right font-mono tabular-nums">0.02</td>
+                    <td className="p-2.5">El CPC no explica el retorno (0.15–0.18 USD en ambos productos). Columna ausente en CSV unificado.</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2.5 font-mono text-slate-900">retorno ~ frecuencia</td>
+                    <td className="p-2.5 text-right font-mono tabular-nums">+0.37</td>
+                    <td className="p-2.5 text-right font-mono tabular-nums">0.05</td>
+                    <td className="p-2.5">La frecuencia casi no explica el retorno (CTR: R² = 0.05; CPM: R² = 0.02). Columna ausente en CSV unificado.</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2.5 font-mono text-slate-900">retorno ~ CPC enlace + frecuencia</td>
+                    <td className="p-2.5 text-right font-mono tabular-nums">+16.18 ; +0.39</td>
+                    <td className="p-2.5 text-right font-mono tabular-nums">0.07</td>
+                    <td className="p-2.5">Juntas tampoco lo explican (R² ajustado = −0.55), confirmando que las métricas de campaña no explican la brecha.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Selector de Variable Predictora Candidata (Cálculo en vivo) */}
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-sm font-semibold text-slate-900">
-                Selección de variable independiente candidata — lm(Retorno_estimado ~ X)
+                Cálculo OLS en vivo sobre la base cargada — lm(Retorno_estimado ~ X)
               </h3>
               <span className="text-xs text-slate-500">
                 Producto y Estrategia son colineales (1:1); no se incluyen juntos.
@@ -364,7 +600,7 @@ export const Phase4Modeling: React.FC<Phase4Props> = ({ dataset, onNavigate }) =
                 </div>
                 <p>{activeRegression.reasonIfUnavailable}</p>
                 <p className="text-slate-500">
-                  Criterio de calidad: no se fabrican valores sintéticos para CPC, CTR, CPM ni Frecuencia. Si cargas un archivo enriquecido de Meta Ads con estas columnas, el modelo se calculará automáticamente.
+                  Criterio de calidad: no se fabrican valores sintéticos para CPC, CTR, CPM ni Frecuencia. Si cargas un archivo enriquecido de Meta Ads con estas columnas, el cálculo OLS en vivo se activará automáticamente.
                 </p>
               </div>
             ) : (
@@ -372,7 +608,7 @@ export const Phase4Modeling: React.FC<Phase4Props> = ({ dataset, onNavigate }) =
                 {/* Ecuación y Estadísticos de Ajuste */}
                 <div className="p-4 rounded-lg bg-slate-900 text-white font-mono text-xs flex flex-wrap items-center justify-between gap-3">
                   <span>{activeRegression.equation}</span>
-                  <span className="text-emerald-400">n = {activeRegression.n} campañas de compra</span>
+                  <span className="text-emerald-400">n = {activeRegression.n} campañas de compra · Validación prueba: —</span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -467,7 +703,9 @@ export const Phase4Modeling: React.FC<Phase4Props> = ({ dataset, onNavigate }) =
           <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 flex items-start gap-2.5 text-xs text-amber-950">
             <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
             <div>
-              <strong>Modelo exploratorio (no predictivo validado):</strong> {dataset.regressionTree.disclaimer}
+              <strong>4.7 Árbol de decisión (profundidad = 1, ilustración de regla):</strong> {dataset.regressionTree.disclaimer}{' '}
+              Según el documento CRISP-DM, el corte por estrategia explica el 89% de la variación del retorno (suma de cuadrados{' '}
+              <span className="font-mono">{dataset.regressionTree.sseRoot.toFixed(2)} → {dataset.regressionTree.sseSplit.toFixed(2)}</span>), mientras ningún corte por CPC de enlace, frecuencia, CTR o CPM supera el 31%.
             </div>
           </div>
 
@@ -534,13 +772,13 @@ export const Phase4Modeling: React.FC<Phase4Props> = ({ dataset, onNavigate }) =
           <div className="bg-slate-900 text-white border border-slate-800 rounded-xl p-6 space-y-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400">
               <Scale className="w-4 h-4" />
-              <span>Veredicto metodológico de selección de modelo</span>
+              <span>4.9 Lectura conjunta y veredicto de selección</span>
             </div>
             <h3 className="text-lg font-bold">
-              Modelo seleccionado para la base actual: Modelo 1 — Análisis Descriptivo Multinivel
+              Modelo que responde este ciclo: Modelo 1 — Análisis Descriptivo Multinivel
             </h3>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Aunque la Regresión Lineal (lm) y el Árbol de Regresión (rpart) muestran un R² elevado cuando dividen los dos productos, <strong>no se selecciona un modelo únicamente por tener un R² alto</strong>: con solo 6 campañas de compra, colinealidad perfecta entre producto y estrategia, y ausencia de métricas de puja (CPC, CTR, CPM), los modelos supervisados funcionan únicamente como exploración preliminar. El Análisis Descriptivo es el único método que responde la pregunta con ingresos reales observados y cero sobreajuste.
+              Los tres modelos adoptados coinciden en la misma señal: la combinación de lanzamiento, apoyada en un ticket 4.2x mayor y en el embudo de leads, domina el retorno; mientras las métricas de costo de campaña no explican la brecha. El Análisis Descriptivo ordena y responde la pregunta con ingresos reales observados; la Regresión Lineal y el Árbol explican la dirección y regla de separación, dejando sus métricas confirmatorias en <strong>«—»</strong> hasta acumular más campañas.
             </p>
           </div>
 
@@ -551,10 +789,10 @@ export const Phase4Modeling: React.FC<Phase4Props> = ({ dataset, onNavigate }) =
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-800">
                     <th className="p-3.5 font-semibold w-48">Criterio de comparación</th>
                     <th className="p-3.5 font-semibold bg-emerald-50/60 text-emerald-950">
-                      Modelo 1: Análisis Descriptivo (Recomendado)
+                      Modelo 1: Análisis Descriptivo (Principal)
                     </th>
-                    <th className="p-3.5 font-semibold">Modelo 2: Regresión Lineal (lm)</th>
-                    <th className="p-3.5 font-semibold">Modelo 3: Árbol de Regresión (rpart)</th>
+                    <th className="p-3.5 font-semibold">Modelo 2: Regresión Lineal (Exploratorio)</th>
+                    <th className="p-3.5 font-semibold">Modelo 3: Árbol de Decisión (Exploratorio)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">

@@ -44,6 +44,15 @@ export const Phase5Evaluation: React.FC<Phase5Props> = ({
   const airRow = dataset.nivel2Estrategias.find((r) => r.estrategia === 'Evergreen');
   const lowReturnCampaigns = dataset.nivel3Campanas.filter((c) => c.alertaBajoRetorno);
 
+  // Cálculo real de la oleada Evergreen 09-11-2026 (Sección 5.2 del PDF)
+  const airWaveNovIngreso = dataset.hotmartFiltered
+    .filter((r) => r.productoNormalizado.includes('Airfryer') && r.dateKey >= '2026-11-09')
+    .reduce((acc, r) => acc + (r.facturacionBrutaUSD ?? 0), 0);
+  const airWaveNovMeta = dataset.nivel3Campanas.filter((c) => c.campana.includes('09-11'));
+  const airWaveNovPauta = airWaveNovMeta.reduce((acc, c) => acc + c.inversionUSD, 0);
+  const airWaveNovRoas = airWaveNovPauta > 0 ? airWaveNovIngreso / airWaveNovPauta : null;
+  const warmNovCampaign = airWaveNovMeta.find((c) => c.audienciaTemperatura === 'Caliente');
+
   const toggleScenario = (sc: AttributionScenario) => {
     onUpdateConfig({ ...config, attributionScenario: sc });
   };
@@ -55,43 +64,136 @@ export const Phase5Evaluation: React.FC<Phase5Props> = ({
     <PhaseFrame
       phaseNumber={5}
       title="Evaluación (Evaluation)"
-      subtitle="Validación técnica y empresarial de los resultados, contraste entre atribución confirmada vs. asumida, y verificación frente a las cifras del documento CRISP-DM."
-      conceptualExplanation="La fase de Evaluación revisa si los modelos y resultados cumplen los objetivos comerciales de Fase 1 antes de pasar a producción, evitando desplegar conclusiones sesgadas o métricas no validadas."
-      objective="Contrastar los hallazgos calculados sobre el archivo real frente a la referencia del documento académico, auditar supuestos de atribución y emitir la conclusión dinámica final."
+      subtitle="Respuesta ejecutiva (Tabla 18), cinco matices críticos de lectura (5.2), contraste de supuestos de atribución y revisión frente a los criterios de Fase 1."
+      conceptualExplanation="La fase de Evaluación convierte los indicadores y modelos de Fase 4 en una respuesta gerencial verificada, revisando si el proceso cumple los criterios de Comparabilidad, Retorno de la pauta, Trazabilidad y Accionabilidad antes del despliegue."
+      objective="Emitir el ranking definitivo que responde la pregunta de negocio, advertir sobre el rol de cada producto y la caída bajo 1 en la oleada 09-11-2026, y definir los pasos siguientes."
       activities={[
-        'Evaluación técnica: suficiencia muestral, riesgo de sobreajuste y justificación de no fabricar MAE/RMSE fuera de muestra.',
-        'Evaluación empresarial: ranking de eficiencia, campañas críticas y oportunidades de optimización.',
-        'Contraste dinámico de la base cargada frente a la tabla histórica del documento CRISP-DM.',
-        'Separación explícita entre Escenario con Atribución Confirmada y Escenario con Atribución Asumida.',
+        '5.1 Respuesta a la pregunta de negocio: ranking ordenado de combinaciones con acción gerencial (Impulsar vs. Revisar).',
+        '5.2 Cinco matices de lectura: palanca de ticket, AirFryer como tripwire, alerta oleada 09-11-2026, ventana temporal y atribución.',
+        '5.3 Revisión del proceso frente a los 4 criterios de éxito de Fase 1 (Tabla 1).',
+        '5.4 Definición de pasos siguientes para el infoproductor y para futuros ciclos de modelado confirmatorio.',
       ]}
-      businessInterpretation="Aunque Mujer Metabólica × Lanzamiento supera ampliamente a AirFryer × Evergreen en retorno publicitario e ingresos totales, no puede afirmarse que la estrategia de lanzamiento sea universalmente superior, ya que cada producto fue observado exclusivamente bajo una sola estrategia."
-      phaseConclusion="Con los datos verificables actuales, la combinación más rentable es Mujer Metabólica × Lanzamiento y el modelo más riguroso para justificarla es el Análisis Descriptivo Multinivel."
+      businessInterpretation="La combinación más rentable es Mujer Metabólica × Lanzamiento (9.34x frente a 1.33x). Sin embargo, el análisis demuestra que la palanca real es el ticket (4.2x mayor) y el embudo de leads: subir el precio o el valor por compra de AirFryer movería más su retorno que optimizar su pauta."
+      phaseConclusion="El análisis cumple los criterios de Fase 1 sobre los datos observables actuales. Para el próximo ciclo se recomienda validar la atribución con el experto, impulsar el lanzamiento, definir el rol tripwire de AirFryer y acumular campañas para habilitar métricas confirmatorias."
       prevSection={{ id: 'fase4', label: 'Fase 4: Modelado' }}
       nextSection={{ id: 'fase6', label: 'Fase 6: Despliegue' }}
       iterativeReturnNote={{
         target: 'fase1',
         label: 'Replantear criterios en Fase 1',
-        reason: 'La evaluación recomienda implementar UTM desde el origen comercial antes del próximo ciclo.',
+        reason: 'La evaluación recomienda validar estrategia y atribución antes del próximo ciclo.',
       }}
       onNavigate={onNavigate}
     >
+      {/* 5.1 Respuesta Directa — Tabla 18 Ranking */}
+      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-900">
+            5.1 Respuesta a la pregunta de negocio — Ranking de combinaciones (Tabla 18)
+          </h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Ordenamiento directo por retorno de la pauta calculado sobre ventas «Completo».
+          </p>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                <th className="p-3 text-left w-10">#</th>
+                <th className="p-3 text-left">Combinación</th>
+                <th className="p-3 text-right">Retorno</th>
+                <th className="p-3 text-right">Ingreso (USD)</th>
+                <th className="p-3 text-right">Ticket (USD)</th>
+                <th className="p-3 text-right">Costo/venta</th>
+                <th className="p-3 text-left">Lectura</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {dataset.nivel2Estrategias
+                .filter((s) => s.retornoPauta !== null)
+                .slice()
+                .sort((a, b) => (b.retornoPauta ?? 0) - (a.retornoPauta ?? 0))
+                .map((row, idx) => {
+                  const isTop = idx === 0;
+                  return (
+                    <tr key={row.combinacion} className={isTop ? 'bg-emerald-50/40' : ''}>
+                      <td className="p-3 font-mono font-bold text-slate-900">{idx + 1}</td>
+                      <td className="p-3 font-semibold text-slate-900">{row.combinacion}</td>
+                      <td className={`p-3 text-right font-mono tabular-nums font-bold ${isTop ? 'text-emerald-700' : 'text-slate-900'}`}>
+                        {row.retornoPauta !== null ? `${row.retornoPauta.toFixed(2)}x` : 'N/D'}
+                      </td>
+                      <td className="p-3 text-right font-mono tabular-nums">{fmtUSD(row.ingresoRecibidoUSD)}</td>
+                      <td className="p-3 text-right font-mono tabular-nums">{fmtUSD(row.ticketPromedioUSD)}</td>
+                      <td className="p-3 text-right font-mono tabular-nums">{fmtUSD(row.costoPorVentaUSD)}</td>
+                      <td className={`p-3 font-semibold ${isTop ? 'text-emerald-700' : 'text-amber-800'}`}>
+                        {isTop ? 'Impulsar' : 'Revisar'}
+                      </td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* 5.2 Los Cinco Matices de la Lectura */}
+      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+        <h3 className="text-sm font-semibold text-slate-900">
+          5.2 Cinco matices esenciales de la lectura gerencial
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs text-slate-600 leading-relaxed">
+          <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+            <div className="font-semibold text-slate-900">1. La palanca es el ticket, no la campaña</div>
+            <p>
+              Captar una compra o un clic cuesta parecido en ambos productos (CPC de enlace 0.15–0.18 USD). Subir el precio o el valor por compra de AirFryer movería su retorno mucho más que optimizar pujas.
+            </p>
+          </div>
+          <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+            <div className="font-semibold text-slate-900">2. Rol de cada producto (Tripwire)</div>
+            <p>
+              El ticket bajo de AirFryer ($5.81 USD) sugiere un <strong>producto de entrada (tripwire)</strong> que capta compradores, no un motor de rentabilidad aislado. No implica eliminarlo, sino definir su función en el embudo.
+            </p>
+          </div>
+          <div className="p-4 rounded-lg bg-rose-50/70 border border-rose-200 space-y-1 text-rose-950">
+            <div className="font-semibold">3. Alerta en oleada Evergreen 09-11-2026</div>
+            <p>
+              Desde el 09-11-2026, AirFryer suma <strong className="font-mono">{fmtUSD(airWaveNovIngreso)}</strong> «Completo» frente a{' '}
+              <strong className="font-mono">{fmtUSD(airWaveNovPauta)}</strong> de pauta (retorno{' '}
+              <strong className="font-mono">{airWaveNovRoas !== null ? `${airWaveNovRoas.toFixed(2)}x` : 'N/D'} &lt; 1</strong>). La campaña Warm ({warmNovCampaign?.idUnico ?? 'META-AIR-2'}) tiene el mayor costo/compra ({fmtUSD(warmNovCampaign?.costoPorCompraMetaUSD ?? 8.42)}) y el menor retorno ({warmNovCampaign?.retornoEstimado?.toFixed(2) ?? '0.69'}x).{' '}
+              <span className="font-mono text-[10.5px] font-semibold">[SUPUESTO]</span>
+            </p>
+          </div>
+          <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
+            <div className="font-semibold text-slate-900">4. Ventana temporal distinta</div>
+            <p>
+              El lanzamiento se concentra en 1 semana de alta intensidad; el evergreen opera 4 meses sostenidos. El retorno favorece al lanzamiento, mientras el evergreen aporta ingreso recurrente sin picos de esfuerzo.
+            </p>
+          </div>
+          <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 space-y-1 md:col-span-2">
+            <div className="font-semibold text-slate-900">5. Atribución de leads y pasos siguientes (5.4)</div>
+            <p>
+              El retorno de Mujer Metabólica asume que toda la pauta de leads ($661.61 USD) alimentó esa venta <span className="font-mono text-[10.5px] font-semibold text-amber-800">[POR VALIDAR]</span>. Pasos siguientes: (a) validar con el experto la estrategia y atribución; (b) concentrar pauta en el lanzamiento y definir AirFryer como producto de entrada; (c) acumular ciclos para pasar de modelos exploratorios a confirmatorios (R² ajustado, validación cruzada) y evaluar clustering futuro.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Evaluación Técnica vs Evaluación Empresarial */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
-          <h3 className="text-sm font-semibold text-slate-900">Evaluación técnica</h3>
+          <h3 className="text-sm font-semibold text-slate-900">5.3 Evaluación técnica y revisión del proceso</h3>
           <ul className="space-y-2 text-xs text-slate-600 leading-relaxed list-disc pl-4">
             <li>
-              <strong>Calidad de datos:</strong> 0 duplicados por ID único; {dataset.quality.hotmartCompletoCount} ventas completas verificadas y {dataset.quality.hotmartAprobadoCount} en estado Aprobado correctamente aisladas.
+              <strong>Cumplimiento de criterios (Fase 1):</strong> Comparabilidad en USD lograda, retorno de pauta ordena el ranking, trazabilidad verificada al centavo y recomendación accionable definida.
             </li>
             <li>
-              <strong>Suficiencia muestral y sobreajuste:</strong> Con n = {dataset.quality.metaPurchaseCount} campañas de compra, los modelos supervisados (lm y rpart) presentan riesgo severo de sobreajuste si se complejizan.
+              <strong>Calidad de datos:</strong> 0 duplicados por ID único; {dataset.quality.hotmartCompletoCount} ventas completas verificadas y {dataset.quality.hotmartAprobadoCount} «Aprobado» (garantía 24–28 nov) aisladas.
             </li>
             <li>
-              <strong>Limitación de atribución:</strong> {dataset.quality.unattributedSalesCount} ventas Hotmart no tienen UTM, lo que impide conciliar ingresos reales por anuncio individual.
+              <strong>Limitación de atribución:</strong> {dataset.quality.unattributedSalesCount} ventas Hotmart sin UTM impiden conciliar ingresos reales por campaña individual.
             </li>
             <li>
-              <strong>MAE y RMSE sobre datos independientes:</strong>{' '}
-              <span className="font-mono text-amber-800 font-semibold">No disponible / No defendible</span> con la base actual. Dividir 6 observaciones en entrenamiento y prueba produciría errores de validación inestables; se habilitará cuando existan al menos 25–30 campañas independientes.
+              <strong>Métricas confirmatorias (MAE / RMSE / validación cruzada):</strong>{' '}
+              <span className="font-mono text-amber-800 font-semibold">«—» (No disponible)</span> hasta acumular &gt; 2 combinaciones y ≥ 10 campañas por predictor.
             </li>
           </ul>
         </div>
@@ -103,17 +205,17 @@ export const Phase5Evaluation: React.FC<Phase5Props> = ({
               <strong>Combinación más rentable:</strong> {dataset.kpisGlobales.mejorCombinacion} ({dataset.kpisGlobales.mejorRetorno?.toFixed(2)}x de retorno de pauta).
             </li>
             <li>
-              <strong>Producto con mayor ingreso:</strong> Mujer Metabólica genera el mayor ingreso individual ({fmtUSD(dataset.nivel1Productos.find((p) => p.producto === 'Mujer Metabólica')?.ingresoRecibidoUSD ?? 0)}) con ticket promedio de {fmtUSD(dataset.nivel1Productos.find((p) => p.producto === 'Mujer Metabólica')?.ticketPromedioUSD ?? 0)}.
+              <strong>Producto con mayor ingreso:</strong> Mujer Metabólica genera {fmtUSD(dataset.nivel1Productos.find((p) => p.producto === 'Mujer Metabólica')?.ingresoRecibidoUSD ?? 0)} con ticket promedio de {fmtUSD(dataset.nivel1Productos.find((p) => p.producto === 'Mujer Metabólica')?.ticketPromedioUSD ?? 0)}.
             </li>
             <li>
-              <strong>Campañas que requieren revisión:</strong>{' '}
+              <strong>Campañas bajo alerta (&lt; 1.20x):</strong>{' '}
               {lowReturnCampaigns.length > 0
                 ? lowReturnCampaigns.map((c) => `${c.idUnico} (${c.retornoEstimado?.toFixed(2)}x)`).join(', ')
                 : 'Ninguna por debajo de 1.2x.'}{' '}
-              — especialmente <strong>META-AIR-2</strong> (0.69x estimado) por destruir margen publicitario.
+              — destacando <strong>META-AIR-2 (Warm 09-11-2026)</strong> con <strong>0.69x</strong> (&lt; 1.00).
             </li>
             <li>
-              <strong>Oportunidad clave:</strong> Elevar el ticket efectivo de AirFryer ($5.81 USD) incorporando order bumps o paquetes complementarios, replicando la arquitectura exitosa del lanzamiento de abril.
+              <strong>Oportunidad clave:</strong> Elevar el ticket de AirFryer ($5.81 USD) con order bumps o upsells y utilizarlo estratégicamente como puerta de entrada al ecosistema.
             </li>
           </ul>
         </div>

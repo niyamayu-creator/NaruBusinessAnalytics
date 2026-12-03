@@ -45,6 +45,15 @@ export const Phase3DataPreparation: React.FC<Phase3Props> = ({
 
   const nivel2Cols: ColumnDef<StrategyGroupMetricRow>[] = [
     { key: 'comb', label: 'Combinación Comercial', sortValue: (r) => r.combinacion, render: (r) => <span className="font-semibold text-slate-900">{r.combinacion}</span> },
+    {
+      key: 'per',
+      label: 'Período',
+      render: (r) => (
+        <span className="text-slate-600 whitespace-nowrap">
+          {r.estrategia === 'Lanzamiento' ? '1 semana' : '4 meses'}
+        </span>
+      ),
+    },
     { key: 'esc', label: 'Escenario', render: (r) => <span className="text-slate-600">{r.escenarioEtiqueta}</span> },
     { key: 'vc', label: 'Ventas', align: 'right', sortValue: (r) => r.ventasCompletas, render: (r) => r.ventasCompletas },
     { key: 'ing', label: 'Ingreso Recibido', align: 'right', sortValue: (r) => r.ingresoRecibidoUSD, render: (r) => fmtUSD(r.ingresoRecibidoUSD) },
@@ -105,20 +114,20 @@ export const Phase3DataPreparation: React.FC<Phase3Props> = ({
     <PhaseFrame
       phaseNumber={3}
       title="Preparación de los Datos (Data Preparation)"
-      subtitle="Limpieza trazable, separación de entidades, control de supuestos de atribución y construcción de los tres niveles analíticos."
-      conceptualExplanation="La preparación de datos transforma registros crudos heterogéneos en conjuntos analíticos válidos. En este negocio, el error más grave sería sumar Compras Meta con Ventas Hotmart, duplicar la inversión publicitaria en cada fila o mezclar Venta al cliente con Facturación bruta recibida."
-      objective="Generar tablas limpias y trazables en tres niveles independientes (Producto individual, Producto × Estrategia y Campaña Meta), preservando los valores faltantes estructurales y los atípicos legítimos."
+      subtitle="Selección, construcción de variables, exclusión de predictores circulares, control de atribución y generación de los datasets multinivel."
+      conceptualExplanation="La preparación de datos transforma registros crudos heterogéneos en dos niveles ejecutables: la tabla comparable «producto × estrategia» (Tabla 11, para describir y decidir) y el dataset de campañas de compra (n = 6, Tabla 13, unidad mínima para habilitar modelado sin esperar nuevos ciclos)."
+      objective="Construir tablas limpias y trazables preservando valores faltantes estructurales, excluyendo datos personales de compradores y evitando circularidad matemática en la definición de variables explicativas."
       activities={[
-        'Verificación de duplicados por ID único y estandarización de productos y fechas.',
-        'Separación en tres tablas independientes: ventas Hotmart, campañas Meta y costos operativos.',
-        'Filtrado de transacciones Hotmart en estado Completo (excluyendo 9 Aprobado por defecto).',
-        'Verificación de campo financiero: Facturación bruta USD = Ingreso recibido (no sumar Venta al cliente USD).',
-        'Construcción de KPIs (ROAS, Ticket, Costo/Venta, Costo/Lead, Excedente) y diferenciación de atribución asumida vs. confirmada.',
+        '3.1 Selección: extracción de estatus, fecha, producto, facturación, inversión y resultados; descarte de datos personales.',
+        '3.2 Construcción: Estrategia inferida temporalmente [SUPUESTO — POR VALIDAR], Ingreso recibido, Retorno de pauta, Ticket promedio y Costo por venta.',
+        '3.3 Dataset «producto × estrategia» (Tabla 11): consolidación en 1 semana (Lanzamiento) vs. 4 meses (Evergreen).',
+        '3.4 Definición de variable objetivo y explicativas candidatas (Tabla 12), bloqueando ticket y costo por venta por circularidad.',
+        '3.5 Segundo nivel: 6 campañas de compra como unidad de modelado + 2 campañas de captación de leads como contexto.',
       ]}
       rCode={R_CODE_FASE3}
       rCodeNote="Equivalente académico basado en subset(), quantile(), ifelse(), as.factor() y cbind() del script de clase."
-      businessInterpretation="Al agrupar Mujer Metabólica con sus 3 order bumps bajo el escenario de lanzamiento de abril, los indicadores reflejan exactamente la dinámica económica real de un embudo con producto ancla y complementos, manteniendo la transparencia sobre las 2 campañas de leads sin producto explícito."
-      phaseConclusion="Los tres niveles analíticos quedan listos para Fase 4 (Modelado). Nivel 1 desglosa 5 productos, Nivel 2 compara las 2 estrategias principales sin doble conteo de inversión, y Nivel 3 separa las 6 campañas de compra de las 2 campañas de captación de leads."
+      businessInterpretation="Como la tabla «producto × estrategia» solo tiene 2 filas (suficiente para decidir en Fase 5, insuficiente para entrenar modelos), bajar la unidad de análisis a las 6 campañas de compra de Meta permite ejecutar regresión y árbol en Fase 4 dejando las 2 campañas de leads ($661.61 USD / 2,952 leads) como contexto del embudo."
+      phaseConclusion="Los tres niveles analíticos quedan preparados y documentados con sus 3 limitaciones estructurales (dos combinaciones observadas, estrategia inferida [POR VALIDAR] y atribución total de pauta al producto en el período)."
       prevSection={{ id: 'fase2', label: 'Fase 2: Entendimiento Datos' }}
       nextSection={{ id: 'fase4', label: 'Fase 4: Modelado (Principal)' }}
       iterativeReturnNote={{
@@ -154,7 +163,7 @@ export const Phase3DataPreparation: React.FC<Phase3Props> = ({
               ))}
             </div>
             <p className="text-[11px] text-slate-500">
-              Criterio CRISP-DM estándar: usar solo transacciones en estado Completo.
+              Criterio CRISP-DM estándar: usar solo transacciones «Completo»; las 9 «Aprobado» (24–28 nov) están en garantía.
             </p>
           </div>
 
@@ -239,6 +248,83 @@ export const Phase3DataPreparation: React.FC<Phase3Props> = ({
         </div>
       </section>
 
+      {/* Tabla 12 (Variable objetivo y explicativas + Nota anti-circularidad) y Sección 3.6 Limitaciones */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900">
+            3.4 Variable objetivo y explicativas candidatas (Tabla 12)
+          </h3>
+          <table className="w-full text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                <th className="p-2 text-left">Rol</th>
+                <th className="p-2 text-left">Variable</th>
+                <th className="p-2 text-left">Tipo</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-600">
+              <tr>
+                <td className="p-2 font-semibold text-emerald-700">Objetivo</td>
+                <td className="p-2 font-medium text-slate-900">Retorno de la pauta</td>
+                <td className="p-2">Continua (razón)</td>
+              </tr>
+              <tr>
+                <td className="p-2 font-semibold text-slate-800">Explicativa</td>
+                <td className="p-2">Estrategia (Lanzamiento / Evergreen)</td>
+                <td className="p-2">Categórica</td>
+              </tr>
+              <tr>
+                <td className="p-2 font-semibold text-slate-800">Explicativa</td>
+                <td className="p-2">Producto (fija el ticket de venta)</td>
+                <td className="p-2">Categórica</td>
+              </tr>
+              <tr>
+                <td className="p-2 font-semibold text-slate-800">Explicativa</td>
+                <td className="p-2">Temperatura de la audiencia (frío / templado / caliente)</td>
+                <td className="p-2">Categórica</td>
+              </tr>
+              <tr>
+                <td className="p-2 font-semibold text-slate-800">Explicativa</td>
+                <td className="p-2">
+                  CPC de enlace, CTR, CPM y frecuencia{' '}
+                  <span className="font-mono text-[10px] text-amber-800">[DATO NO DISPONIBLE en CSV base]</span>
+                </td>
+                <td className="p-2">Continua</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="text-xs text-slate-600 leading-relaxed p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <strong>Regla anti-circularidad:</strong> el ticket promedio y el costo por venta no se usan como
+            variables explicativas porque <code className="font-mono">retorno de la pauta = ticket ÷ costo por venta</code>;
+            usarlos para explicarlo sería circular.
+          </p>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+          <h3 className="text-sm font-semibold text-slate-900">
+            3.6 Limitaciones de la preparación y contexto de leads
+          </h3>
+          <ul className="space-y-2 text-xs text-slate-600 list-disc pl-4 leading-relaxed">
+            <li>
+              <strong>Dos combinaciones observadas:</strong> un lanzamiento y un evergreen; suficiente para describir y ordenar en Tabla 11, insuficiente para entrenar un modelo predictivo generalizable.
+            </li>
+            <li>
+              <strong>Estrategia inferida:</strong> deducida de la distribución temporal de las ventas (1 semana vs. 4 meses), no declarada en campo nativo; debe confirmarse con el experto.{' '}
+              <span className="font-mono text-[11px] font-semibold text-amber-800">[POR VALIDAR]</span>
+            </li>
+            <li>
+              <strong>Atribución de pauta:</strong> se asume total al producto durante el período; campañas compartidas distorsionarían el retorno.{' '}
+              <span className="font-mono text-[11px] font-semibold text-amber-800">[SUPUESTO]</span>
+            </li>
+            <li>
+              <strong>Contexto del embudo de leads (3.5):</strong> las 2 campañas de captación de leads (frío y tibio) suman{' '}
+              <span className="font-mono font-semibold text-slate-900">$661.61 USD</span> y{' '}
+              <span className="font-mono font-semibold text-slate-900">2,952 leads</span> (costo por lead de $0.20–$0.25 USD); no venden directo, sino que alimentan el embudo de lanzamiento.
+            </li>
+          </ul>
+        </div>
+      </section>
+
       {/* Reglas de Integridad Contable y Conversión */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5">
@@ -261,8 +347,8 @@ export const Phase3DataPreparation: React.FC<Phase3Props> = ({
         <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg w-fit">
           {[
             { id: 'nivel1' as const, label: 'Nivel 1: Producto Individual' },
-            { id: 'nivel2' as const, label: 'Nivel 2: Producto × Estrategia' },
-            { id: 'nivel3' as const, label: 'Nivel 3: Campaña Meta (8)' },
+            { id: 'nivel2' as const, label: 'Nivel 2: Producto × Estrategia (Tabla 11)' },
+            { id: 'nivel3' as const, label: 'Nivel 3: Campañas Meta (Tabla 13: 6 compra + 2 leads)' },
             { id: 'costos' as const, label: 'Contexto: Costos Operativos (7)' },
           ].map((tab) => (
             <button
@@ -297,7 +383,7 @@ export const Phase3DataPreparation: React.FC<Phase3Props> = ({
         {levelTab === 'nivel3' && (
           <div className="space-y-2">
             <p className="text-xs text-slate-500">
-              * El Retorno Estimado en Nivel 3 se calcula como <code className="font-mono">(Compras Meta × Ticket promedio del producto) / Inversión Meta</code>. Es una <strong>estimación</strong> y no un ingreso real atribuido por UTM.
+              * El Retorno Estimado en Nivel 3 se calcula como <code className="font-mono">(Compras Meta × Ticket promedio del producto) / Inversión Meta</code>. Las 6 campañas de compra constituyen la unidad de modelado (Tabla 13); las 2 de leads quedan como contexto de embudo.
             </p>
             <DataTable
               data={dataset.nivel3Campanas}
